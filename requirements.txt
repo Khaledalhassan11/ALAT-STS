@@ -1,0 +1,8 @@
+# Exact versions: the ones the tests ran with, so a deploy builds the same app.
+fastapi==0.170.1
+uvicorn[standard]==0.58.0
+httpx==0.29.0
+websockets==17.4
+numpy==2.6.0
+scipy==1.18.1
+onnxruntime==1.32.0

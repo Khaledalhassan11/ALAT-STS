@@ -1,0 +1,46 @@
+# Render Blueprint: one web service built from the Dockerfile.
+# No disk: what the assistant knows is in data/ and ships inside the image.
+# Recordings and the dashboard start empty after each deploy or restart.
+services:
+  - type: web
+    name: alat-voice-assistant
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    # Render's closest region to Saudi Arabia. Fixed once the service exists.
+    region: frankfurt
+    # 0.5 CPU and 512 MB. The free plan sleeps after 15 quiet minutes, and the
+    # next visitor waits about a minute.
+    plan: starter
+    healthCheckPath: /healthz
+    envVars:
+      # Secrets: Render asks for these once, when the Blueprint is created.
+      # Never write them here.
+      - key: GROQ_API_KEY
+        sync: false
+      - key: NABEH_API_KEY
+        sync: false
+      - key: WITTIFY_TTS_API_KEY
+        sync: false
+      - key: WITTIFY_ASR_API_KEY
+        sync: false
+      # Do not leave blank: without it anyone with the address can start calls.
+      # Opens the dashboard, and the whole app while PUBLIC_CALLS is false.
+      - key: APP_PASSCODE
+        sync: false
+      - key: PUBLIC_CALLS
+        value: "false"
+      # The sites that may show the widget, e.g. https://alat.com
+      - key: EMBED_ORIGINS
+        value: ""
+      - key: TTS_VOICE
+        value: mohammed
+      - key: STT_PROVIDER
+        value: nabeh,wittify,groq
+      # Each call's sound is held in memory until it ends, and eight long ones
+      # do not fit in 512 MB. Raise it together with the plan.
+      - key: MAX_CONCURRENT_CALLS
+        value: "4"
+      # Render restarts a service that fills its temporary storage, so the
+      # oldest recordings go first. 500 MB is about two hours of conversation.
+      - key: RECORDINGS_MAX_MB
+        value: "500"

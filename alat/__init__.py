@@ -1,0 +1,1 @@
+"""Alat website voice assistant."""

@@ -1,0 +1,11 @@
+# Secrets and visitors' recordings never go into an image.
+.env
+recordings
+.venv
+.git
+.claude
+**/__pycache__
+.pytest_cache
+web/node_modules
+web/dist
+tests

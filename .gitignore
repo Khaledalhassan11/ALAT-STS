@@ -1,0 +1,16 @@
+# Secrets
+.env
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+# Web build
+web/node_modules/
+web/dist/
+# This computer's own tool settings
+.claude/
+# Visitors' conversations
+recordings/
+*.log
+.DS_Store

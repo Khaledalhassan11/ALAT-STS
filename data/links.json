@@ -1,0 +1,407 @@
+{
+  "contact": {
+    "when": "contacting Alat, talking to a person, or a question about Alat that the facts do not answer",
+    "url": {
+      "en": "https://alat.com/en/contact-us/",
+      "ar": "https://alat.com/ar/contact-us/"
+    },
+    "title": {
+      "en": "Contact Alat",
+      "ar": "تواصل مع آلات"
+    },
+    "detail": {
+      "en": "Send your enquiry to the Alat team",
+      "ar": "أرسل استفسارك إلى فريق آلات"
+    }
+  },
+  "partner": {
+    "when": "a company that wants a joint venture or partnership with Alat, or to bring it an investment or a technology; not for questions about the partners it already has",
+    "url": {
+      "en": "https://alat.com/en/partner/",
+      "ar": "https://alat.com/ar/partner/"
+    },
+    "title": {
+      "en": "Partner with Alat",
+      "ar": "كن شريكاً مع آلات"
+    },
+    "detail": {
+      "en": "Choose Investments and Partnership in the form",
+      "ar": "اختر الاستثمارات والشراكات في النموذج"
+    }
+  },
+  "supplier": {
+    "when": "selling to Alat, supplier registration, tenders or procurement",
+    "url": {
+      "en": "https://alat.com/en/contact-us/",
+      "ar": "https://alat.com/ar/contact-us/"
+    },
+    "title": {
+      "en": "Become a supplier",
+      "ar": "سجّل كمورّد"
+    },
+    "detail": {
+      "en": "Use Register now in the supplier section",
+      "ar": "استخدم رابط التسجيل في قسم الموردين"
+    }
+  },
+  "careers": {
+    "when": "a person who wants to work at Alat, asks what is open, or describes their own profession, studies or experience",
+    "url": {
+      "en": "https://alat.com/en/careers/",
+      "ar": "https://alat.com/ar/careers/"
+    },
+    "title": {
+      "en": "Careers at Alat",
+      "ar": "الوظائف في آلات"
+    },
+    "detail": {
+      "en": "Start your application online",
+      "ar": "ابدأ طلبك عبر الموقع"
+    }
+  },
+  "media": {
+    "when": "journalists, press questions or interview requests",
+    "url": {
+      "en": "https://alat.com/en/contact-us/",
+      "ar": "https://alat.com/ar/contact-us/"
+    },
+    "title": {
+      "en": "Media enquiries",
+      "ar": "الاستفسارات الإعلامية"
+    },
+    "detail": {
+      "en": "Choose Media Inquiries in the form",
+      "ar": "اختر الاستفسارات الإعلامية في النموذج"
+    }
+  },
+  "news": {
+    "when": "the latest news, the list of partners, training programs, or an announcement with no page of its own",
+    "url": {
+      "en": "https://alat.com/en/newsroom/",
+      "ar": "https://alat.com/ar/newsroom/"
+    },
+    "title": {
+      "en": "Newsroom",
+      "ar": "غرفة الأخبار"
+    },
+    "detail": {
+      "en": "Announcements and press releases",
+      "ar": "الإعلانات والبيانات الصحفية"
+    }
+  },
+  "faq": {
+    "when": "the website's frequently asked questions: why Alat was created, or more about Alat in general",
+    "url": {
+      "en": "https://alat.com/en/faq/",
+      "ar": "https://alat.com/ar/faq/"
+    },
+    "title": {
+      "en": "Questions about Alat",
+      "ar": "أسئلة عن آلات"
+    },
+    "detail": {
+      "en": "Answers to frequently asked questions",
+      "ar": "إجابات الأسئلة الشائعة"
+    }
+  },
+  "lenovo": {
+    "when": "more about the Lenovo partnership or factory",
+    "url": {
+      "en": "https://alat.com/en/newsroom/alat-lenovo-first-saudi-manufactured-laptop/",
+      "ar": "https://alat.com/ar/newsroom/alat-lenovo-first-saudi-manufactured-laptop/"
+    },
+    "title": {
+      "en": "Alat and Lenovo",
+      "ar": "آلات ولينوفو"
+    },
+    "detail": {
+      "en": "The first laptop made in Saudi Arabia",
+      "ar": "أول حاسوب محمول مصنّع في السعودية"
+    }
+  },
+  "tk_elevator": {
+    "when": "more about TK Elevator or the elevator factory",
+    "url": {
+      "en": "https://alat.com/en/newsroom/tke-alat-breaks-ground-dammam-facility/",
+      "ar": "https://alat.com/ar/newsroom/tke-alat-breaks-ground-dammam-facility/"
+    },
+    "title": {
+      "en": "The elevator factory in Dammam",
+      "ar": "مصنع المصاعد في الدمام"
+    },
+    "detail": {
+      "en": "TKE Alat breaks ground",
+      "ar": "وضع حجر أساس المصنع"
+    }
+  },
+  "softbank": {
+    "when": "more about SoftBank or the robots",
+    "url": {
+      "en": "https://alat.com/en/newsroom/strategic-partnership-between-alat-and-softbank/",
+      "ar": "https://alat.com/ar/newsroom/strategic-partnership-between-alat-and-softbank/"
+    },
+    "title": {
+      "en": "Alat and SoftBank",
+      "ar": "آلات وسوفت بنك"
+    },
+    "detail": {
+      "en": "The 2024 robotics announcement",
+      "ar": "إعلان مشروع الروبوتات في 2024"
+    }
+  },
+  "carrier": {
+    "when": "more about Carrier",
+    "url": {
+      "en": "https://alat.com/en/newsroom/strategic-partnership-between-alat-and-carrier/",
+      "ar": "https://alat.com/ar/newsroom/strategic-partnership-between-alat-and-carrier/"
+    },
+    "title": {
+      "en": "Alat and Carrier",
+      "ar": "آلات وكاريير"
+    },
+    "detail": {
+      "en": "The 2024 cooling announcement",
+      "ar": "إعلان مشروع التكييف في 2024"
+    }
+  },
+  "dahua": {
+    "when": "more about Dahua, or the first four partnerships of February 2024",
+    "url": {
+      "en": "https://alat.com/en/newsroom/alat-announces-four-global-technology-partnerships/",
+      "ar": "https://alat.com/ar/newsroom/alat-announces-four-global-technology-partnerships/"
+    },
+    "title": {
+      "en": "Four global partnerships",
+      "ar": "أربع شراكات عالمية"
+    },
+    "detail": {
+      "en": "SoftBank, Carrier, Dahua and Tahakom",
+      "ar": "سوفت بنك وكاريير وداهوا وتحكم"
+    }
+  },
+  "tahakom": {
+    "when": "more about Tahakom",
+    "url": {
+      "en": "https://alat.com/en/newsroom/strategic-partnership-between-alat-and-tahakom/",
+      "ar": "https://alat.com/ar/newsroom/strategic-partnership-between-alat-and-tahakom/"
+    },
+    "title": {
+      "en": "Alat and Tahakom",
+      "ar": "آلات وتحكم"
+    },
+    "detail": {
+      "en": "Smart mobility and intelligent cities",
+      "ar": "التنقل الذكي والمدن الذكية"
+    }
+  },
+  "kacst": {
+    "when": "more about KACST or semiconductors",
+    "url": {
+      "en": "https://alat.com/en/newsroom/strategic-partnership-between-alat-and-kacst/",
+      "ar": "https://alat.com/ar/newsroom/strategic-partnership-between-alat-and-kacst/"
+    },
+    "title": {
+      "en": "Alat and KACST",
+      "ar": "آلات ومدينة الملك عبدالعزيز"
+    },
+    "detail": {
+      "en": "Support for the semiconductor industry",
+      "ar": "دعم صناعة أشباه الموصلات"
+    }
+  },
+  "sapphire": {
+    "when": "more about Sapphire or SILZ",
+    "url": {
+      "en": "https://alat.com/en/newsroom/silz-sapphire-light-manufacturing-facility-saudi-arabia/",
+      "ar": "https://alat.com/ar/newsroom/silz-sapphire-light-manufacturing-facility-saudi-arabia/"
+    },
+    "title": {
+      "en": "SILZ and Sapphire",
+      "ar": "سيلز وسافاير"
+    },
+    "detail": {
+      "en": "The light manufacturing facility in Riyadh",
+      "ar": "منشأة التصنيع الخفيف في الرياض"
+    }
+  },
+  "kaust": {
+    "when": "more about the KAUST program",
+    "url": {
+      "en": "https://alat.com/en/newsroom/alat-kaust-ai-training-program-saudi-students/",
+      "ar": "https://alat.com/ar/newsroom/alat-kaust-ai-training-program-saudi-students/"
+    },
+    "title": {
+      "en": "The KAUST AI program",
+      "ar": "برنامج كاوست للذكاء الاصطناعي"
+    },
+    "detail": {
+      "en": "The summer 2024 training program",
+      "ar": "البرنامج التدريبي في صيف 2024"
+    }
+  },
+  "governance": {
+    "when": "more about ISO certificates or governance",
+    "url": {
+      "en": "https://alat.com/en/newsroom/alat-iso-37000-37005-certifications-governance-leadership-saudi-arabia/",
+      "ar": "https://alat.com/ar/newsroom/alat-iso-37000-37005-certifications-governance-leadership-saudi-arabia/"
+    },
+    "title": {
+      "en": "ISO governance certificates",
+      "ar": "شهادات الآيزو في الحوكمة"
+    },
+    "detail": {
+      "en": "ISO 37000 and ISO 37005",
+      "ar": "آيزو 37000 وآيزو 37005"
+    }
+  },
+  "sectors": {
+    "when": "the four sectors together, or everything Alat makes",
+    "url": {
+      "en": "https://alat.com/en/our-business/overview/",
+      "ar": "https://alat.com/ar/our-business/overview/"
+    },
+    "title": {
+      "en": "Our sectors",
+      "ar": "قطاعاتنا"
+    },
+    "detail": {
+      "en": "The four sectors and what each one makes",
+      "ar": "القطاعات الأربعة وما يصنعه كل منها"
+    }
+  },
+  "ai_hardware": {
+    "when": "more about the AI & Digital Hardware sector",
+    "url": {
+      "en": "https://alat.com/en/our-business/ai-digital-hardware/",
+      "ar": "https://alat.com/ar/our-business/ai-digital-hardware/"
+    },
+    "title": {
+      "en": "AI & Digital Hardware",
+      "ar": "الذكاء الاصطناعي والمعدات الرقمية"
+    },
+    "detail": {
+      "en": "What the sector builds",
+      "ar": "ما يعمل عليه القطاع"
+    }
+  },
+  "building": {
+    "when": "more about the Building & Heavy Equipment sector",
+    "url": {
+      "en": "https://alat.com/en/our-business/building-heavy-equipment/",
+      "ar": "https://alat.com/ar/our-business/building-heavy-equipment/"
+    },
+    "title": {
+      "en": "Building & Heavy Equipment",
+      "ar": "الأبنية والمعدات الثقيلة"
+    },
+    "detail": {
+      "en": "What the sector builds",
+      "ar": "ما يعمل عليه القطاع"
+    }
+  },
+  "electrification": {
+    "when": "more about the Electrification sector",
+    "url": {
+      "en": "https://alat.com/en/our-business/electrification/",
+      "ar": "https://alat.com/ar/our-business/electrification/"
+    },
+    "title": {
+      "en": "Electrification",
+      "ar": "التحول الكهربائي"
+    },
+    "detail": {
+      "en": "What the sector builds",
+      "ar": "ما يعمل عليه القطاع"
+    }
+  },
+  "home_medical": {
+    "when": "more about the Home & Medical Equipment sector",
+    "url": {
+      "en": "https://alat.com/en/our-business/home-medical-equipment/",
+      "ar": "https://alat.com/ar/our-business/home-medical-equipment/"
+    },
+    "title": {
+      "en": "Home & Medical Equipment",
+      "ar": "الأجهزة المنزلية والمعدات الطبية"
+    },
+    "detail": {
+      "en": "What the sector builds",
+      "ar": "ما يعمل عليه القطاع"
+    }
+  },
+  "leadership": {
+    "when": "the rest of the executives, or more about one of them",
+    "url": {
+      "en": "https://alat.com/en/about/alat-executive-leadership/",
+      "ar": "https://alat.com/ar/about/alat-executive-leadership/"
+    },
+    "title": {
+      "en": "Leadership team",
+      "ar": "فريق القيادة التنفيذية"
+    },
+    "detail": {
+      "en": "Profiles of Alat's executives",
+      "ar": "نبذة عن قيادات آلات"
+    }
+  },
+  "board": {
+    "when": "the rest of the board members",
+    "url": {
+      "en": "https://alat.com/en/about/board-of-directors/",
+      "ar": "https://alat.com/ar/about/board-of-directors/"
+    },
+    "title": {
+      "en": "Board of directors",
+      "ar": "مجلس الإدارة"
+    },
+    "detail": {
+      "en": "The chairman and every member",
+      "ar": "رئيس المجلس وجميع الأعضاء"
+    }
+  },
+  "sustainability": {
+    "when": "more about sustainability or clean energy",
+    "url": {
+      "en": "https://alat.com/en/sustainability/",
+      "ar": "https://alat.com/ar/sustainability/"
+    },
+    "title": {
+      "en": "Sustainability",
+      "ar": "الاستدامة"
+    },
+    "detail": {
+      "en": "How Alat builds with clean energy",
+      "ar": "كيف تعتمد آلات على الطاقة النظيفة"
+    }
+  },
+  "report": {
+    "when": "reporting fraud, harassment, corruption or other misconduct",
+    "url": {
+      "en": "https://forms.alat.com/252852672915465",
+      "ar": "https://forms.alat.com/252852672915465"
+    },
+    "title": {
+      "en": "Report a case",
+      "ar": "الإبلاغ عن مخالفة"
+    },
+    "detail": {
+      "en": "Confidential. You can stay anonymous",
+      "ar": "سرّي، ويمكنك عدم ذكر هويتك"
+    }
+  },
+  "privacy": {
+    "when": "personal data, privacy rights or deleting data",
+    "url": {
+      "en": "https://forms.alat.com/262003338501040",
+      "ar": "https://forms.alat.com/262022440750849"
+    },
+    "title": {
+      "en": "Personal data request",
+      "ar": "طلب صاحب البيانات"
+    },
+    "detail": {
+      "en": "Access, correct or delete your data",
+      "ar": "الوصول إلى بياناتك أو تصحيحها أو إتلافها"
+    }
+  }
+}
