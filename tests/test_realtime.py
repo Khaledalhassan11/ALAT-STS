@@ -35,7 +35,7 @@ def stub(monkeypatch):
     """Silence for speech, a scripted reply for the model, and what each was given."""
     seen: dict = {"prompts": [], "voiced": [], "reply": "Alat makes machines."}
 
-    async def synthesize(text, voice=None, on_audio=None):
+    async def synthesize(text, voice=None, on_audio=None, link=None):
         seen["voiced"].append(text)
         pcm = silent_pcm(0.1)
         if on_audio:
@@ -163,7 +163,7 @@ async def test_repeat_replays_without_the_model_and_clarify_does_not(call, stub)
 async def test_typing_interrupts_the_reply(call, stub, monkeypatch):
     speaking = asyncio.Event()
 
-    async def forever(text, voice=None, on_audio=None):
+    async def forever(text, voice=None, on_audio=None, link=None):
         await on_audio(silent_pcm(0.1))
         speaking.set()
         await asyncio.sleep(60)
@@ -190,7 +190,7 @@ async def test_no_answer_from_the_model_is_said_out_loud(call, monkeypatch):
 
 
 async def test_a_voice_that_fails_still_shows_the_words_and_says_why(call, monkeypatch):
-    async def refuse(text, voice=None, on_audio=None):
+    async def refuse(text, voice=None, on_audio=None, link=None):
         raise RuntimeError("Wittify TTS refused the key (HTTP 403)")
 
     monkeypatch.setattr(providers, "synthesize", refuse)
@@ -236,7 +236,7 @@ async def test_a_conversation_held_while_the_voice_was_down_is_kept(monkeypatch,
     monkeypatch.setattr(config, "RECORDING_ENABLED", True)
     monkeypatch.setattr(config, "RECORDING_SUMMARY", False)
 
-    async def refuse(text, voice=None, on_audio=None):
+    async def refuse(text, voice=None, on_audio=None, link=None):
         raise RuntimeError("down")
 
     monkeypatch.setattr(providers, "synthesize", refuse)

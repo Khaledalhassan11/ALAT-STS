@@ -18,8 +18,9 @@ from alat import config, providers  # noqa: E402
 
 @pytest.fixture(autouse=True)
 def _pinned_environment(monkeypatch, tmp_path):
-    for key in ("GROQ_API_KEY", "NABEH_API_KEY", "WITTIFY_TTS_API_KEY", "WITTIFY_ASR_API_KEY"):
+    for key in ("GROQ_API_KEY", "NABEH_API_KEY", "WITTIFY_TTS_API_KEY", "WITTIFY_BROWSER_API_KEY", "WITTIFY_ASR_API_KEY"):
         monkeypatch.setattr(config, key, "test-key")
+    monkeypatch.setattr(config, "WITTIFY_VIA", "server")
     monkeypatch.setattr(config, "RECORDING_ENABLED", False)
     monkeypatch.setattr(config, "RECORDINGS_DIR", str(tmp_path / "recordings"))
     monkeypatch.setattr(config, "TTS_VOICE", config.DEFAULT_TTS_VOICE)

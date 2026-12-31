@@ -8,28 +8,33 @@
 
 The HTTP providers share one `httpx.AsyncClient` with keep-alive, which
 removes a TLS handshake from every turn. The streaming synthesiser keeps one
-socket open for the life of the process for the same reason.
+socket open for the life of the process for the same reason; with
+WITTIFY_VIA=browser each call has its own instead, held by its caller's page.
 """
 
 from __future__ import annotations
 
 import asyncio
+import base64
 import contextlib
 import io
 import json
 import logging
+import math
 import re
 import time
 import wave
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import aclosing
 from typing import Any
+from urllib.parse import urlencode
 
 import httpx
 import numpy as np
 from scipy.signal import firwin, lfilter, resample_poly
 from websockets.asyncio.client import connect as _ws_connect
-from websockets.exceptions import ConnectionClosed, InvalidHandshake, InvalidStatus
+from websockets.exceptions import ConnectionClosed, ConnectionClosedError, InvalidHandshake, InvalidStatus
+from websockets.protocol import State
 
 from alat import config
 
@@ -541,13 +546,15 @@ class _Decimator:
 
 
 async def synthesize(
-    text: str, voice: str | None = None, on_audio: AudioSink | None = None
+    text: str, voice: str | None = None, on_audio: AudioSink | None = None,
+    link: WittifyLink | None = None,
 ) -> np.ndarray:
     """Synthesise one line of Arabic or English as PCM16 at OUTPUT_SAMPLE_RATE.
 
     `on_audio` is handed each block the moment the service has generated it,
     which is a second or more before the line is complete. The whole line is
-    returned either way.
+    returned either way. `link` is the call's own way to the service, if it
+    has one; without it the server's is used.
 
     Normalisation happens here rather than at the call sites so every route to
     the synthesiser, streamed answers and fixed lines alike, gets the same
@@ -567,11 +574,13 @@ async def synthesize(
 
     global last_tts_error
     try:
-        samples, rate = await wittify.synthesize(text, chosen, on_audio)
+        samples, rate = await (link or wittify).synthesize(text, chosen, on_audio)
     except Exception as exc:
-        last_tts_error = str(exc)
+        if link is None:  # What one caller's browser cannot do says nothing about the server.
+            last_tts_error = str(exc)
         raise
-    last_tts_error = ""
+    if link is None:
+        last_tts_error = ""
     return resample_pcm16(samples, rate, config.OUTPUT_SAMPLE_RATE)
 
 
@@ -579,8 +588,95 @@ class WittifyLineError(RuntimeError):
     """The service refused one line (bad text, unknown voice); the socket is fine."""
 
 
+class WittifyRefused(RuntimeError):
+    """The service turned the connection down at once, so asking again costs no time."""
+
+
+class BrowserVoiceError(RuntimeError):
+    """The caller's browser has no line to the service. The page says so in its own words."""
+
+    reason = "browser"
+
+
+class BrowserLink:
+    """The way to Wittify through one caller's browser (WITTIFY_VIA=browser).
+
+    Wittify answers only inside Saudi Arabia, and this server may be elsewhere.
+    So the caller's page holds the socket, in web/src/voice/wittify-relay.js,
+    and passes on what goes over it as events on the call's own line:
+
+      out  wittify.open {id, url} · wittify.send {id, data} · wittify.close {id}
+      in   wittify.message {id, data} · wittify.audio {id, audio} · wittify.closed {id, code}
+
+    What is said, and when it stops, is still decided here. The url carries the
+    key, so one of these is made only for a caller who has signed in.
+    """
+
+    def __init__(self, send: Callable[[dict[str, Any]], Awaitable[None]]) -> None:
+        self._send = send
+        self._socket: BrowserSocket | None = None
+        self._opened = 0
+
+    async def open(self) -> BrowserSocket:
+        key = config.require("WITTIFY_TTS_API_KEY", config.WITTIFY_BROWSER_API_KEY)
+        self._opened += 1  # The page drops the socket before this one.
+        self._socket = BrowserSocket(self._send, self._opened)
+        url = f"{config.WITTIFY_URL}?{urlencode({'api_key': key})}"
+        await self._send({"type": "wittify.open", "id": self._opened, "url": url})
+        return self._socket
+
+    def receive(self, event: dict[str, Any]) -> None:
+        """An event from the page. One about an earlier socket is too late to matter."""
+        if self._socket is not None and event.get("id") == self._socket.id:
+            self._socket.receive(event)
+
+
+class BrowserSocket:
+    """One such socket, with as much of a websockets connection as WittifyLink uses."""
+
+    def __init__(self, send: Callable[[dict[str, Any]], Awaitable[None]], number: int) -> None:
+        self.id = number
+        self.state = State.OPEN
+        self._send = send
+        self._inbox: asyncio.Queue[str | bytes | None] = asyncio.Queue()
+
+    def receive(self, event: dict[str, Any]) -> None:
+        kind = event.get("type")
+        if kind == "wittify.audio":
+            with contextlib.suppress(ValueError, TypeError):
+                self._inbox.put_nowait(base64.b64decode(event.get("audio") or ""))
+        elif kind == "wittify.message":
+            self._inbox.put_nowait(str(event.get("data") or ""))
+        elif kind == "wittify.closed":
+            self._shut()
+
+    def _shut(self) -> None:
+        self.state = State.CLOSED
+        self._inbox.put_nowait(None)  # Wakes whoever is waiting for a message.
+
+    async def recv(self) -> str | bytes:
+        over = self.state is State.CLOSED and self._inbox.empty()
+        message = None if over else await self._inbox.get()
+        if message is None:
+            raise ConnectionClosedError(None, None)
+        return message
+
+    async def send(self, data: str) -> None:
+        if self.state is State.CLOSED:
+            raise ConnectionClosedError(None, None)
+        await self._send({"type": "wittify.send", "id": self.id, "data": data})
+
+    async def close(self) -> None:
+        if self.state is State.OPEN:
+            self._shut()
+            await self._send({"type": "wittify.close", "id": self.id})
+
+
 class WittifyLink:
-    """One streaming connection to Wittify TTS, shared by every call.
+    """One streaming connection to Wittify TTS.
+
+    Either the server's own, shared by every call, or one that belongs to a
+    single call and runs through its caller's browser (`BrowserLink`).
 
     The service asks for a single long-lived socket per client rather than a
     connection per line, and runs one synthesis at a time on it: its audio
@@ -591,28 +687,42 @@ class WittifyLink:
     raw PCM frames and `end`. A line cut short by a barge-in is cancelled on
     the socket and the rest of its frames drained in the background, so the
     next line finds the socket idle rather than paying for a reconnect. A
-    socket the server closed while idle is reopened once, transparently.
+    socket the server closed while idle is reopened once, transparently, and
+    `keep_connected` reopens it before anyone needs it.
     """
 
     # How long to wait for the next message of a line. Generation streams as
     # it goes, so the gap between two frames is short even for a long text.
     RECV_TIMEOUT = 30.0
     OPEN_TIMEOUT = 6.0
+    # Through a browser anything can stop answering without a word, and the
+    # visitor is told so rather than left waiting.
+    BROWSER_RECV_TIMEOUT = 6.0
+    # The page's socket is tried twice, this far apart, within OPEN_TIMEOUT.
+    BROWSER_PAUSE = 0.5
     # After a failed connection, how long lines fail at once instead of each
     # waiting out the timeout again: the visitor reads the reply meanwhile.
     RETRY_AFTER = 8.0
+    # How often `keep_connected` looks, and the longest it waits between tries.
+    CHECK_EVERY = 5.0
+    CHECK_AT_MOST = 60.0
     # How long a cancelled line is given to acknowledge before the socket is
     # given up on; the service answers a cancel at once.
     DRAIN_TIMEOUT = 3.0
 
-    def __init__(self) -> None:
+    def __init__(self, browser: BrowserLink | None = None) -> None:
+        self._browser = browser
         self._conn: Any = None
         self._rate = config.WITTIFY_TTS_SAMPLE_RATE
         self._lock = asyncio.Lock()
         self._draining: asyncio.Task | None = None
         self._lines = 0
+        # Until when lines fail at once, and why; when `keep_connected` may try
+        # again; and how many failures there were since a line was last spoken.
         self._down_until = 0.0
-        self._down_reason = ""
+        self._down: RuntimeError | None = None
+        self._retry_at = 0.0
+        self._failures = 0
 
     # ── connection ───────────────────────────────────────────────────────
 
@@ -620,10 +730,11 @@ class WittifyLink:
     def connected(self) -> bool:
         return self._conn is not None
 
-    async def _open(self) -> Any:
+    async def _dial(self) -> Any:
+        """The server's own connection."""
         key = config.require("WITTIFY_TTS_API_KEY", config.WITTIFY_TTS_API_KEY)
         try:
-            conn = await _ws_connect(
+            return await _ws_connect(
                 config.WITTIFY_TTS_URL,
                 additional_headers={"X-API-Key": key},
                 user_agent_header=_HEADERS["User-Agent"],
@@ -632,14 +743,21 @@ class WittifyLink:
             )
         except InvalidStatus as exc:
             status = exc.response.status_code
+            if config.WITTIFY_ELSEWHERE.encode() in (exc.response.body or b""):
+                raise WittifyRefused(
+                    f"Wittify does not serve the region this server is in (HTTP {status}). "
+                    "The key is not the problem: set WITTIFY_VIA=browser"
+                ) from exc
             if status in (401, 403):
                 # How the service answers a key it does not accept: at the
                 # handshake, not with the close code 1008 its doc describes.
-                raise RuntimeError(f"Wittify TTS refused the key (HTTP {status})") from exc
-            raise RuntimeError(f"Wittify TTS refused the connection (HTTP {status})") from exc
+                raise WittifyRefused(f"Wittify TTS refused the key (HTTP {status})") from exc
+            raise WittifyRefused(f"Wittify TTS refused the connection (HTTP {status})") from exc
         except (InvalidHandshake, OSError, asyncio.TimeoutError) as exc:
             raise RuntimeError(f"Wittify TTS is unreachable: {exc}") from exc
 
+    async def _ready(self, conn: Any) -> Any:
+        """`conn`, once the service has said it is ready."""
         try:
             async with asyncio.timeout(self.OPEN_TIMEOUT):
                 first = await conn.recv()
@@ -653,6 +771,9 @@ class WittifyLink:
         except TimeoutError as exc:
             await conn.close()
             raise RuntimeError("Wittify TTS did not say ready") from exc
+        except asyncio.CancelledError:
+            asyncio.ensure_future(self._close_quietly(conn))
+            raise
 
         ready = json.loads(first) if isinstance(first, str) else {}
         if ready.get("type") != "ready":
@@ -660,12 +781,35 @@ class WittifyLink:
             raise RuntimeError(f"Wittify TTS did not say ready: {str(first)[:120]}")
         self._rate = int(ready.get("sample_rate") or config.WITTIFY_TTS_SAMPLE_RATE)
         logger.info(
-            "Wittify TTS connected (%d Hz, voices: %s)", self._rate, ", ".join(ready.get("voices") or [])
+            "Wittify TTS connected%s (%d Hz, voices: %s)",
+            " through the caller's browser" if self._browser else "",
+            self._rate, ", ".join(ready.get("voices") or []),
         )
         return conn
 
-    async def _acquire(self) -> Any:
-        """The shared socket, reopened if needed. Called with the lock held."""
+    async def _open(self) -> Any:
+        if self._browser is None:
+            return await self._ready(await self._dial())
+        config.require("WITTIFY_TTS_API_KEY", config.WITTIFY_BROWSER_API_KEY)
+        failure = "no answer from the page"
+        with contextlib.suppress(TimeoutError):
+            async with asyncio.timeout(self.OPEN_TIMEOUT):
+                for pause in (self.BROWSER_PAUSE, 0):
+                    try:
+                        return await self._ready(await self._browser.open())
+                    except RuntimeError as exc:
+                        failure = str(exc)
+                        await asyncio.sleep(pause)
+        # A browser is not told why a socket was refused, so neither are we.
+        logger.warning("The caller's browser could not reach Wittify (%s)", failure)
+        raise BrowserVoiceError(
+            "the caller's browser could not reach Wittify, which answers only "
+            "inside Saudi Arabia, and only a key it knows"
+        )
+
+    async def _acquire(self, *, again: bool = False) -> Any:
+        """The socket, reopened if needed: even after a recent failure, if
+        `again`. Called with the lock held."""
         if self._draining is not None:
             # A cancelled line is still being flushed; it is quicker to wait
             # for that than to open a second socket.
@@ -675,15 +819,31 @@ class WittifyLink:
             except Exception:  # noqa: BLE001 - the drain reports itself
                 pass
         if self._conn is None:
-            if time.monotonic() < self._down_until:
-                raise RuntimeError(self._down_reason)
+            if not again:
+                self._fail_if_down()
             try:
                 self._conn = await self._open()
             except RuntimeError as exc:
-                self._down_until = time.monotonic() + self.RETRY_AFTER
-                self._down_reason = str(exc)
+                self._mark_down(exc)
                 raise
+            self._down_until = 0.0
         return self._conn
+
+    def _mark_down(self, exc: RuntimeError) -> None:
+        now = time.monotonic()
+        self._retry_at = now + min(self.CHECK_EVERY * 2**self._failures, self.CHECK_AT_MOST)
+        self._failures = min(self._failures + 1, 8)
+        self._down = exc
+        if self._browser is not None:
+            # Until `keep_connected` has it back, which every such call runs:
+            # no line waits for what the one before it has just waited for.
+            self._down_until = math.inf
+        elif not isinstance(exc, WittifyRefused):
+            self._down_until = now + self.RETRY_AFTER
+
+    def _fail_if_down(self) -> None:
+        if self._down is not None and time.monotonic() < self._down_until:
+            raise type(self._down)(str(self._down))
 
     def _drop(self, conn: Any) -> None:
         """Forget `conn`; closing it is nobody's wait."""
@@ -698,7 +858,31 @@ class WittifyLink:
         except Exception:  # noqa: BLE001 - already gone is fine
             pass
 
+    async def keep_connected(self) -> None:
+        """Open the socket before it is needed, and again whenever it drops.
+
+        For the server's own, as long as it runs: otherwise the first to find
+        out is the next visitor, whose greeting waits for the reconnect. For
+        one through a browser, from the start of the call to its end.
+        """
+        if self._browser is None:
+            await asyncio.sleep(self.CHECK_EVERY)  # The first line at boot opens it.
+        while True:
+            # A line being spoken looks after the socket itself.
+            if not self._lock.locked() and time.monotonic() >= self._retry_at:
+                async with self._lock:
+                    if self._conn is not None and self._conn.state in (State.CLOSING, State.CLOSED):
+                        logger.info("Wittify TTS socket was closed while idle; reconnecting")
+                        self._drop(self._conn)
+                    try:
+                        await self._acquire(again=True)
+                    except Exception as exc:  # noqa: BLE001 - tried again, for as long as it takes
+                        logger.warning("No voice (%s); trying again in the background", exc)
+            await asyncio.sleep(self.CHECK_EVERY)
+
     async def aclose(self) -> None:
+        if self._draining is not None:
+            self._draining.cancel()
         conn, self._conn = self._conn, None
         if conn is not None:
             await self._close_quietly(conn)
@@ -716,6 +900,7 @@ class WittifyLink:
             played = True
             await on_audio(block)
 
+        self._fail_if_down()  # Before the lock, which a reconnect may be holding.
         async with self._lock:
             for attempt in (1, 2):
                 conn = await self._acquire()
@@ -732,6 +917,7 @@ class WittifyLink:
                 try:
                     await conn.send(json.dumps(request, ensure_ascii=False))
                     samples, rate = await self._collect(conn, request_id, sink if on_audio else None)
+                    self._failures = 0
                     if on_audio and not played and samples.size:
                         # A rate the block-by-block path cannot handle.
                         await on_audio(resample_pcm16(samples, rate, config.OUTPUT_SAMPLE_RATE))
@@ -752,10 +938,12 @@ class WittifyLink:
                     raise
                 except WittifyLineError:
                     raise
-                except Exception:
+                except Exception as exc:
                     # Anything else leaves the socket in a state nobody can
                     # vouch for: a half-read line, a stalled stream.
                     self._drop(conn)
+                    if isinstance(exc, BrowserVoiceError):
+                        self._mark_down(exc)
                     raise
         raise AssertionError("unreachable")
 
@@ -764,19 +952,24 @@ class WittifyLink:
     ) -> tuple[np.ndarray, int]:
         pcm = bytearray()
         rate = self._rate
+        started = False
         handed = 0  # bytes of `pcm` already given to the sink
         decimate: _Decimator | None = None
+        patience = self.RECV_TIMEOUT if self._browser is None else self.BROWSER_RECV_TIMEOUT
         while True:
             # Not `wait_for`: on Python 3.11 it can swallow a cancellation that
             # lands in the same tick as a frame, and the barge-in would be lost.
             try:
-                async with asyncio.timeout(self.RECV_TIMEOUT):
+                async with asyncio.timeout(patience):
                     message = await conn.recv()
             except TimeoutError as exc:
-                raise RuntimeError(
-                    f"Wittify TTS went quiet for {self.RECV_TIMEOUT:.0f}s mid-line"
-                ) from exc
+                quiet = f"Wittify TTS went quiet for {patience:.0f}s mid-line"
+                if self._browser is not None:
+                    raise BrowserVoiceError(f"{quiet}, through the caller's browser") from exc
+                raise RuntimeError(quiet) from exc
             if isinstance(message, (bytes, bytearray, memoryview)):
+                if not started:
+                    continue  # Frames carry no id: before our `start` they are another line's.
                 pcm.extend(message)
                 # A frame may end half way through a sample.
                 whole = len(pcm) - len(pcm) % 2
@@ -788,11 +981,12 @@ class WittifyLink:
                 continue
             event = json.loads(message)
             kind = event.get("type")
+            if event.get("request_id") not in (None, request_id):
+                continue  # The tail of an earlier line.
             if kind == "start":
+                started = True
                 rate = int(event.get("sample_rate") or rate)
             elif kind == "end":
-                if event.get("request_id", request_id) != request_id:
-                    continue  # the tail of an earlier, cancelled line
                 if event.get("cancelled"):
                     raise WittifyLineError("Wittify TTS cancelled the line")
                 break
@@ -808,17 +1002,20 @@ class WittifyLink:
     async def _cancel(self, conn: Any, request_id: str) -> None:
         """Stop a cut-short line and flush its frames, then hand the socket back."""
         me = asyncio.current_task()
+        cancel = json.dumps({"type": "cancel", "request_id": request_id})
         try:
-            await conn.send(json.dumps({"type": "cancel", "request_id": request_id}))
+            await conn.send(cancel)
             while True:
                 async with asyncio.timeout(self.DRAIN_TIMEOUT):
                     message = await conn.recv()
                 if isinstance(message, (bytes, bytearray, memoryview)):
                     continue
                 event = json.loads(message)
-                if event.get("type") == "end" and event.get("request_id", request_id) == request_id:
-                    break
-                if event.get("type") == "error":
+                if event.get("request_id", request_id) != request_id:
+                    continue
+                if event.get("type") == "start":
+                    await conn.send(cancel)  # The first one came before the line had begun.
+                elif event.get("type") in ("end", "error"):
                     break
         except Exception as exc:  # noqa: BLE001 - a socket we cannot flush is a socket we replace
             logger.info("Wittify TTS socket dropped after a cancelled line: %r", exc)
@@ -833,4 +1030,5 @@ class WittifyLink:
             await self._close_quietly(conn)
 
 
+# The server's own, for every call that does not go through its caller's browser.
 wittify = WittifyLink()

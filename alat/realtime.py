@@ -12,6 +12,8 @@ speaks:
        response.output_audio.delta · response.done · error
        alat.card.show     (extension: put a page of alat.com on screen)
        alat.call.ended    (extension: the assistant said goodbye)
+  both wittify.*          (extension: the visitor's page holds the connection to
+                          the voice service, see providers.BrowserLink)
 
 The visitor starts the conversation, in Arabic or English
 (`session.update.language`), and may speak or type. The first
@@ -83,12 +85,17 @@ def _id(prefix: str) -> str:
 
 
 class RealtimeSession:
-    def __init__(self, websocket: WebSocket, resume: str = "") -> None:
+    def __init__(self, websocket: WebSocket, resume: str = "", *, by_browser: bool = False) -> None:
+        """`by_browser`: speak through a connection the visitor's page makes to
+        Wittify. It is handed the key, so only for one who has signed in."""
         self.ws = websocket
         self.id = _id("sess")
         self.detector = TurnDetector()
 
         self.voice = config.TTS_VOICE
+        # This call's own way to the voice service; None is the server's.
+        self._browser = providers.BrowserLink(self.send) if by_browser else None
+        self._link = providers.WittifyLink(self._browser) if by_browser else None
         # The page's language: what the fixed lines are spoken in. It follows
         # the visitor once they have spoken.
         self.language = config.DEFAULT_LANGUAGE
@@ -140,9 +147,13 @@ class RealtimeSession:
             except (WebSocketDisconnect, RuntimeError):
                 self._closed = True
 
-    async def send_error(self, message: str, code: str = "server_error") -> None:
+    async def send_error(self, message: str, code: str = "server_error", reason: str = "") -> None:
         logger.warning("session %s error: %s", self.id, message)
-        await self.send({"type": "error", "error": {"type": code, "code": code, "message": message}})
+        error = {"type": code, "code": code, "message": message, "reason": reason}
+        await self.send({"type": "error", "error": error})
+
+    async def _send_voice_error(self, exc: Exception) -> None:
+        await self.send_error(f"Speech synthesis failed: {exc}", "tts_error", getattr(exc, "reason", ""))
 
     # ── lifecycle ────────────────────────────────────────────────────────
 
@@ -170,6 +181,8 @@ class RealtimeSession:
             }
         )
 
+        # Opened while the page is still settling in, so the greeting need not wait.
+        voice = asyncio.create_task(self._link.keep_connected()) if self._link else None
         lost = False
         _open[self.id] = self
         try:
@@ -184,6 +197,9 @@ class RealtimeSession:
         finally:
             self._closed = True
             await self._cancel_turn()
+            if self._link is not None:
+                voice.cancel()
+                await self._link.aclose()
             # After the turn is stopped, which records what it had said.
             taken = _open.pop(self.id, None) is None  # Already picked up.
             if lost and not taken and any(message["role"] == "user" for message in self.history):
@@ -210,6 +226,9 @@ class RealtimeSession:
 
         if kind == "input_audio_buffer.append":
             await self._on_audio(event.get("audio") or "")
+        elif isinstance(kind, str) and kind.startswith("wittify."):
+            if self._browser is not None:
+                self._browser.receive(event)
         elif kind == "session.update":
             await self._on_session_update(event.get("session") or {})
         elif kind == "conversation.item.create":
@@ -536,7 +555,7 @@ class RealtimeSession:
         try:
             self._last_answer_audio = await self._voice_line(response_id, text)
         except Exception as exc:
-            await self.send_error(f"Speech synthesis failed: {exc}", "tts_error")
+            await self._send_voice_error(exc)
             raise
         await self.send(
             {
@@ -587,7 +606,10 @@ class RealtimeSession:
             if self._last_answer_audio is not None:
                 await self._send_audio(response_id, self._last_answer_audio)
             else:
-                self._last_answer_audio = await self._voice_line(response_id, self._last_answer)
+                try:
+                    self._last_answer_audio = await self._voice_line(response_id, self._last_answer)
+                except Exception as exc:
+                    await self._send_voice_error(exc)  # It is on the page to read again.
             await self.send(
                 {
                     "type": "response.output_audio_transcript.done",
@@ -702,7 +724,7 @@ class RealtimeSession:
                 try:
                     rendered.append(await self._voice_line(response_id, chunk))
                 except Exception as exc:
-                    await self.send_error(f"Speech synthesis failed: {exc}", "tts_error")
+                    await self._send_voice_error(exc)
                     continue
 
         except asyncio.CancelledError:
@@ -842,7 +864,7 @@ class RealtimeSession:
             if not dropped:
                 await self._send_audio(response_id, block)
 
-        return await providers.synthesize(text, self.voice, pass_on)
+        return await providers.synthesize(text, self.voice, pass_on, self._link)
 
     async def _send_audio(self, response_id: str, pcm: np.ndarray) -> None:
         for offset in range(0, pcm.size, AUDIO_DELTA_SAMPLES):

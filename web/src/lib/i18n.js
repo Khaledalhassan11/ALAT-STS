@@ -50,7 +50,11 @@ export const TEXT = {
       "not-allowed": "Your access has expired. Reload the page and sign in again.",
     },
     micBlocked: "The microphone is blocked, so type your questions. To talk, allow the microphone for this page and start again.",
-    voiceFailed: "The voice isn't working right now, so replies appear as text.",
+    voiceFailed: {
+      browser:
+        "Your browser couldn't connect to the voice service, which only works inside Saudi Arabia, so replies appear as text. If you use a VPN, turn it off.",
+      server: "The voice isn't working right now, so replies appear as text.",
+    },
     missingKeys: (/** @type {string} */ keys) => `Calls won't work until these are set in .env: ${keys}`,
     voice: "Assistant's voice",
     voiceHint: "The assistant introduces itself by this name.",
@@ -109,7 +113,11 @@ export const TEXT = {
       "not-allowed": "انتهت صلاحية الدخول. حدّث الصفحة وسجّل الدخول مجدداً.",
     },
     micBlocked: "الميكروفون محظور، فاكتب أسئلتك. للحديث، اسمح للصفحة باستخدام الميكروفون ثم ابدأ من جديد.",
-    voiceFailed: "الصوت لا يعمل حالياً، لذلك تظهر الردود مكتوبة.",
+    voiceFailed: {
+      browser:
+        "تعذّر على متصفحك الاتصال بخدمة الصوت، وهي تعمل داخل السعودية فقط، لذلك تظهر الردود مكتوبة. إذا كنت تستخدم VPN فأوقفه.",
+      server: "الصوت لا يعمل حالياً، لذلك تظهر الردود مكتوبة.",
+    },
     missingKeys: (/** @type {string} */ keys) => `لن تعمل المحادثات حتى تُضبط هذه المفاتيح في ملف ‎.env: ${keys}`,
     voice: "صوت المساعد",
     voiceHint: "يعرّف المساعد بنفسه بهذا الاسم.",

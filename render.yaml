@@ -23,6 +23,15 @@ services:
         sync: false
       - key: WITTIFY_ASR_API_KEY
         sync: false
+      # Wittify serves only Saudi Arabia and refuses Render's servers, so each
+      # signed-in caller's browser connects to it instead. Needs APP_PASSCODE.
+      - key: WITTIFY_VIA
+        value: browser
+      # The key those browsers are given; blank means WITTIFY_TTS_API_KEY.
+      # Render does not ask for it on a service that already exists: add it on
+      # the service's Environment page.
+      - key: WITTIFY_BROWSER_API_KEY
+        sync: false
       # Do not leave blank: without it anyone with the address can start calls.
       # Opens the dashboard, and the whole app while PUBLIC_CALLS is false.
       - key: APP_PASSCODE

@@ -11,8 +11,11 @@ import json
 
 import numpy as np
 import pytest
-from websockets.exceptions import ConnectionClosed
+from websockets.datastructures import Headers
+from websockets.exceptions import ConnectionClosed, InvalidStatus
 from websockets.frames import Close
+from websockets.http11 import Response
+from websockets.protocol import State
 
 from alat import config, providers
 
@@ -104,6 +107,7 @@ class FakeSocket:
         self.sent: list[dict] = []
         self.inbox: asyncio.Queue = asyncio.Queue()
         self.closed = False
+        self.state = State.OPEN
         self.fail_send = fail_send
         self.reply = reply or self.default_reply
         if ready:
@@ -404,21 +408,40 @@ async def test_shutdown_closes_the_socket(link):
     assert not link.connected
 
 
+def refused(body: bytes = b""):
+    raise InvalidStatus(Response(403, "Forbidden", Headers(), body))
+
+
+async def test_a_region_wittify_does_not_serve_is_not_blamed_on_the_key(link):
+    link.factories.append(lambda: refused(b"Service Unavailable in Your Region"))
+    with pytest.raises(RuntimeError, match="key is not the problem: set WITTIFY_VIA=browser"):
+        await providers.synthesize("مرحبا", "raghad")
+
+
+async def test_a_socket_that_drops_while_idle_is_reopened_before_it_is_needed(link, monkeypatch):
+    monkeypatch.setattr(providers.WittifyLink, "CHECK_EVERY", 0.01)
+    await providers.synthesize("مرحبا", "raghad")
+    keeper = asyncio.create_task(link.keep_connected())
+    await asyncio.sleep(0.05)
+    assert len(link.sockets) == 1, "a healthy socket is left alone"
+
+    link.factories.extend([refused] * 2)  # It is turned away at first, and keeps at it.
+    link.sockets[0].closed, link.sockets[0].state = True, State.CLOSED
+    async with asyncio.timeout(2):
+        while len(link.sockets) < 2:
+            await asyncio.sleep(0.01)
+    assert (await providers.synthesize("مرحبا", "raghad")).size > 0
+    assert len(link.sockets) == 2
+    keeper.cancel()
+
+
 async def test_a_refused_key_is_named_and_remembered_until_a_line_is_spoken(link):
-    from websockets.datastructures import Headers
-    from websockets.exceptions import InvalidStatus
-    from websockets.http11 import Response
-
-    def refused():
-        raise InvalidStatus(Response(403, "Forbidden", Headers()))
-
     link.factories.append(refused)
     with pytest.raises(RuntimeError, match=r"refused the key \(HTTP 403\)"):
         await providers.synthesize("مرحبا", "raghad")
     assert "refused the key (HTTP 403)" in providers.last_tts_error
 
-    # The next line that is spoken clears it.
-    link._down_until = 0.0
+    # A refusal is quick, so the next line asks again, and being spoken clears it.
     assert (await providers.synthesize("مرحبا", "raghad")).size > 0
     assert providers.last_tts_error == ""
 

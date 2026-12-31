@@ -201,7 +201,18 @@ LLM_DETAIL_MAX_TOKENS = _env_int("LLM_DETAIL_MAX_TOKENS", 2500)
 # Wittify TTS, a streaming WebSocket that stays open for the whole call and
 # answers each line with raw PCM (s16le, mono, 48 kHz). It is the only
 # synthesiser: every voice below is one of its own.
-WITTIFY_TTS_URL = _env("WITTIFY_TTS_URL", "wss://faseeh.wittify.ai/wittify_tts/v1/tts/stream")
+WITTIFY_URL = "wss://faseeh.wittify.ai/wittify_tts/v1/tts/stream"
+WITTIFY_TTS_URL = _env("WITTIFY_TTS_URL", WITTIFY_URL)
+# Wittify serves only Saudi Arabia: a server anywhere else, Render's included,
+# gets a 403 whose body says this.
+WITTIFY_ELSEWHERE = "Unavailable in Your Region"
+# Who holds the connection. "server": this process, one for all calls.
+# "browser": each caller's own page, for its own call, which works from any
+# server as long as the caller is in Saudi Arabia. See `voice_by_browser`.
+WITTIFY_VIA = _env("WITTIFY_VIA", "server").lower()
+# The key those pages are given. Best a separate one, for speech only and with
+# an expiry date, since whoever signs in can read it in their browser.
+WITTIFY_BROWSER_API_KEY = _env("WITTIFY_BROWSER_API_KEY") or WITTIFY_TTS_API_KEY
 # The four the vendor documented, then the ones the service itself announces
 # in its `ready` message. It announces "yazeed" too, left out on purpose: that
 # voice measures in the female range (about 210 Hz, against 120 Hz for
@@ -364,6 +375,16 @@ APP_SESSION_TTL_S = _env_int("APP_SESSION_TTL_S", 43_200)
 PUBLIC_CALLS = _env_bool("PUBLIC_CALLS", False)
 # Sites allowed to show the widget in a frame, space separated.
 EMBED_ORIGINS = tuple(_env("EMBED_ORIGINS").split())
+
+
+def voice_by_browser() -> bool:
+    """Whether callers' pages connect to Wittify themselves.
+
+    Never without a passcode: the page is handed a key, and anyone could then
+    open the page and take it.
+    """
+    return WITTIFY_VIA == "browser" and bool(APP_PASSCODE)
+
 
 # A public page spends real money on every call, so both are capped.
 MAX_CONCURRENT_CALLS = _env_int("MAX_CONCURRENT_CALLS", 8)

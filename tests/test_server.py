@@ -15,7 +15,7 @@ from .conftest import silent_pcm
 
 @pytest.fixture(autouse=True)
 def _no_network(monkeypatch):
-    async def synthesize(text, voice=None, on_audio=None):
+    async def synthesize(text, voice=None, on_audio=None, link=None):
         pcm = silent_pcm(0.1)
         if on_audio:
             await on_audio(pcm)

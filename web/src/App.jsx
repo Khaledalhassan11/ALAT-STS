@@ -96,10 +96,10 @@ export default function App() {
       ? t.missingKeys(config.missing_keys.join(", "))
       : call.state === "error"
         ? /** @type {any} */ (t.errors)[call.error] || t.errors.unreachable
-        : call.micBlocked && live
-          ? t.micBlocked
-          : call.voiceFailed && live
-            ? t.voiceFailed
+        : call.voiceFailed && live
+          ? /** @type {any} */ (t.voiceFailed)[call.voiceFailed]
+          : call.micBlocked && live
+            ? t.micBlocked
             : "";
 
   const resting = call.state === "idle" || call.state === "error" || call.state === "ended";

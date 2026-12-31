@@ -33,7 +33,8 @@ export function useCall() {
   // Codes, not sentences: the page says them in its own language.
   const [error, setError] = useState("");
   const [micBlocked, setMicBlocked] = useState(false);
-  const [voiceFailed, setVoiceFailed] = useState(false);
+  // "" while the voice works, else why it does not: "browser" or "server".
+  const [voiceFailed, setVoiceFailed] = useState("");
   const [endedReason, setEndedReason] = useState("");
   const [muted, setMuted] = useState(false);
 
@@ -76,7 +77,7 @@ export function useCall() {
       lost.current = "";
       if (!resume) setMessages([]);
       setError("");
-      setVoiceFailed(false);
+      setVoiceFailed("");
       setMicBlocked(false);
       setEndedReason("");
       setState("connecting");
@@ -129,7 +130,7 @@ export function useCall() {
       });
       on("status", ({ status }) => {
         setState(status === "connected" ? "listening" : status);
-        if (status === "ai-speaking") setVoiceFailed(false); // It is being heard again.
+        if (status === "ai-speaking") setVoiceFailed(""); // It is being heard again.
       });
       on("transcript", ({ role, text, key }) => {
         upsert(key, { role: role === "user" ? "visitor" : "assistant", text });
@@ -140,7 +141,7 @@ export function useCall() {
           setMessages((all) => all.map((m) => (m.key === key ? { ...m, interrupted: true } : m)));
         }
       });
-      on("voice-error", () => setVoiceFailed(true));
+      on("voice-error", ({ reason }) => setVoiceFailed(reason === "browser" ? "browser" : "server"));
       // The goodbye is still in the visitor's ear when this arrives. Speaking
       // over it means they have more to say, and keeps the line open.
       on("call-ended", ({ reason, drainMs }) => {

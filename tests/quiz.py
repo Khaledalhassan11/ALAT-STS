@@ -207,7 +207,7 @@ class Socket:
         return [event for event in self.events if event["type"] == kind]
 
 
-async def _silence(text, voice=None, on_audio=None):
+async def _silence(text, voice=None, on_audio=None, link=None):
     return np.zeros(160, dtype=np.int16)
 
 

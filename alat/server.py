@@ -57,7 +57,7 @@ def missing_keys() -> list[str]:
     name, value = config.stt_key()
     if not value and name not in missing:
         missing.append(name)
-    if not config.WITTIFY_TTS_API_KEY:
+    if not (config.WITTIFY_BROWSER_API_KEY if config.voice_by_browser() else config.WITTIFY_TTS_API_KEY):
         missing.append("WITTIFY_TTS_API_KEY")
     return missing
 
@@ -85,11 +85,30 @@ async def lifespan(_app: FastAPI):
         )
     if not config.APP_PASSCODE:
         logger.warning("APP_PASSCODE is not set: the dashboard answers only on this computer.")
-    warm = asyncio.create_task(_warm_speech())
+    tasks = []
+    if config.voice_by_browser():
+        logger.info("Voice: each signed-in caller's browser connects to Wittify itself.")
+        if config.PUBLIC_CALLS:
+            logger.warning(
+                "PUBLIC_CALLS: visitors who have not signed in are not given the key, "
+                "and hear a voice only if Wittify also answers this server."
+            )
+    else:
+        if config.WITTIFY_VIA != "server":
+            logger.error(
+                "WITTIFY_VIA=%s is not in use, and this server connects to Wittify instead: %s.",
+                config.WITTIFY_VIA,
+                "set APP_PASSCODE first, or anyone could take the key"
+                if config.WITTIFY_VIA == "browser" else "it is either server or browser",
+            )
+        tasks.append(asyncio.create_task(_warm_speech()))
+        if config.WITTIFY_TTS_API_KEY:
+            tasks.append(asyncio.create_task(providers.wittify.keep_connected()))
     try:
         yield
     finally:
-        warm.cancel()
+        for task in tasks:
+            task.cancel()
         await providers.aclose()
 
 
@@ -281,7 +300,11 @@ async def realtime(websocket: WebSocket) -> None:
         return
     _live_calls.add(id(websocket))
     try:
-        await RealtimeSession(websocket, resume=websocket.query_params.get("resume", "")).run()
+        # The key goes to the page only behind the passcode, public calls or not.
+        by_browser = config.voice_by_browser() and _signed_in(websocket)
+        await RealtimeSession(
+            websocket, resume=websocket.query_params.get("resume", ""), by_browser=by_browser
+        ).run()
     finally:
         _live_calls.discard(id(websocket))
 
@@ -290,7 +313,12 @@ async def realtime(websocket: WebSocket) -> None:
 async def healthz() -> JSONResponse:
     ready = (DIST / "index.html").is_file()
     return JSONResponse(
-        {"status": "ok" if ready else "degraded", "ui": "built" if ready else "missing", "calls": len(_live_calls)},
+        {
+            "status": "ok" if ready else "degraded",
+            "ui": "built" if ready else "missing",
+            "voice": "browser" if config.voice_by_browser() else "server",
+            "calls": len(_live_calls),
+        },
         status_code=200 if ready else 503,
     )
 

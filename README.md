@@ -31,6 +31,13 @@ Then fill in the keys in `.env`:
 
 Restart after changing `.env`.
 
+Wittify's voice service answers only inside Saudi Arabia. On a server there, leave `WITTIFY_VIA=server`. Anywhere else set `WITTIFY_VIA=browser`: each caller's browser then holds the connection to Wittify and passes the audio on, while the server still decides what is said, when it stops and what is recorded. In that mode:
+
+- The caller must be in Saudi Arabia. Otherwise the page says why there is no voice, and shows the answers as text.
+- `APP_PASSCODE` must be set, or the server ignores the setting and connects to Wittify itself.
+- Whoever signs in can read the key in their browser. Put a separate one with an expiry date in `WITTIFY_BROWSER_API_KEY`; left blank, they are given `WITTIFY_TTS_API_KEY`.
+- With `PUBLIC_CALLS=true`, visitors who have not signed in are not given the key, so they get text without a voice.
+
 Speech recognition is tried in the order of `STT_PROVIDER` (`nabeh,wittify,groq`). `STT_PROVIDER=auto` listens with Nabeh and Groq together instead and uses Groq for English sentences. English is understood much better that way: Nabeh and Wittify sometimes write a clear English question as Arabic. The measurements are in `alat/config.py`.
 
 ## What it knows
@@ -70,21 +77,23 @@ Conversations are recorded, and the page tells visitors so. The dashboard shows 
 `Dockerfile` builds one container on one port, and `render.yaml` sets it up on Render:
 
 1. In the Render dashboard, create a new Blueprint and choose this repository.
-2. Fill in the values it asks for: `GROQ_API_KEY`, `NABEH_API_KEY`, `WITTIFY_TTS_API_KEY`, `WITTIFY_ASR_API_KEY` and `APP_PASSCODE`. Render asks only once; later changes are made on the service's Environment page. **Don't leave `APP_PASSCODE` blank**, or anyone with the address can start conversations.
+2. Fill in the values it asks for: `GROQ_API_KEY`, `NABEH_API_KEY`, `WITTIFY_TTS_API_KEY`, `WITTIFY_ASR_API_KEY` and `APP_PASSCODE`. Leave `WITTIFY_BROWSER_API_KEY` blank unless you have a separate key for callers' browsers. Render asks only once; later changes, and secrets added to `render.yaml` later, are made on the service's Environment page. **Don't leave `APP_PASSCODE` blank**, or anyone with the address can start conversations.
 3. Open the service's address and sign in with the passcode. The dashboard is at `/dashboard`.
+
+Render has no servers in Saudi Arabia, so `render.yaml` sets `WITTIFY_VIA=browser`.
 
 Every push to `main` deploys again. There is no disk. What the assistant knows is in `data/`, so it is in every deploy; recordings and the dashboard start empty after each deploy or restart. `RECORDINGS_MAX_MB` deletes the oldest recordings before they fill the server's temporary storage.
 
 `MAX_CONCURRENT_CALLS` (8, and 4 on Render to fit its 512 MB) and `MAX_CALL_MINUTES` (15) limit what a public page can spend.
 
-All calls share one Wittify connection, which speaks one line at a time, because Wittify asks for one connection per client. One visitor hears the first word of an answer in about 1 to 3 seconds. With four conversations asking non-stop at the same time it took 4 to 6. Ask Wittify about more connections before a public launch.
+With `WITTIFY_VIA=browser` every call has its own Wittify connection. With `server`, all calls share one, which speaks one line at a time, because Wittify asks for one connection per client. One visitor hears the first word of an answer in about 1 to 3 seconds. With four conversations asking non-stop at the same time it took 4 to 6. Ask Wittify about more connections before a public launch.
 
 ## How a turn works
 
 ```
 microphone → turn detection (Silero, local) → speech recognition (Nabeh, then Wittify, then Groq)
            → language model with the facts (Groq, then Nabeh)
-           → numbers and names written as spoken → Wittify voice → speaker
+           → numbers and names written as spoken → Wittify voice (from the server, or through the page) → speaker
 ```
 
 | File | Does |
@@ -97,6 +106,7 @@ microphone → turn detection (Silero, local) → speech recognition (Nabeh, the
 | `alat/recording.py` | Recordings and their summaries |
 | `alat/server.py`, `config.py` | Pages, sign-in, settings |
 | `web/` | Assistant page, widget and dashboard |
+| `web/src/voice/wittify-relay.js` | The page's half of `WITTIFY_VIA=browser`: holds the connection to Wittify |
 
 ## Check it
 

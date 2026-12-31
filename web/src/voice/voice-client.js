@@ -13,12 +13,14 @@
  *   response-finished  { key, status }
  *   card               { key, card }  a page of alat.com to show
  *   call-ended         { reason, drainMs }
- *   voice-error        { message }  the reply arrives as text only
+ *   voice-error        { message, reason }  the reply arrives as text only;
+ *                      reason is "browser" when this page could not reach the voice service
  *   error              { code }  the line is gone; close() has not been called
  */
 
 import { base64FromArrayBuffer, base64ToBytes } from "./codec.js";
 import { FFT_SIZE, LevelMeter } from "./level-meter.js";
+import { WittifyRelay } from "./wittify-relay.js";
 
 const SAMPLE_RATE = 16000;
 const MIC_CHUNK_MS = 40;
@@ -48,6 +50,9 @@ export class VoiceClient extends EventTarget {
     this._drainTimer = 0;
     /** @type {Map<string, string>} */
     this._said = new Map();
+    // The voice service answers only inside Saudi Arabia. When the server is
+    // elsewhere it asks this page to hold the connection for it.
+    this._wittify = new WittifyRelay((event) => this._send(event));
   }
 
   /** Resolves once the line is open and audio flows both ways. */
@@ -178,6 +183,7 @@ export class VoiceClient extends EventTarget {
 
   /** @param {any} event */
   _onEvent(event) {
+    if (this._wittify.handle(event)) return;
     const key = event.response_id || event.response?.id || event.item_id || "";
     switch (event.type) {
       case "session.created":
@@ -256,7 +262,9 @@ export class VoiceClient extends EventTarget {
 
       case "error":
         console.warn("[voice] server:", event.error?.message);
-        if (event.error?.code === "tts_error") this._emit("voice-error", { message: event.error.message });
+        if (event.error?.code === "tts_error") {
+          this._emit("voice-error", { message: event.error.message, reason: event.error.reason || "" });
+        }
         break;
     }
   }
@@ -300,6 +308,7 @@ export class VoiceClient extends EventTarget {
 
   async close() {
     this._closed = true;
+    this._wittify.close();
     clearTimeout(this._drainTimer);
     clearTimeout(this._idleTimer);
     this._meter?.stop();
